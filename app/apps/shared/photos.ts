@@ -156,13 +156,7 @@ export function usePhotos() {
     }
   }, [setPhotos, storedPhotos]);
 
-  // Ask the browser not to evict the album when the simulator is closed.
-  // The original files live in IndexedDB and the album metadata in localStorage.
-  useEffect(() => {
-    if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
-      void navigator.storage.persist();
-    }
-  }, []);
+  // Photos are session-only. Do not request persistent browser storage.
 
   useEffect(() => {
     let cancelled = false;
@@ -197,7 +191,7 @@ export function usePhotos() {
     source: Blob | string,
     label: string,
     album = 'الألبوم الرئيسي',
-    persist = true,
+    persist = false,
   ) => {
     const id = photoId();
     const imageKey = id;
