@@ -2,6 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { OSProvider, useOS } from './OSContext';
+import { installEphemeralSession } from './system/ephemeralSession';
+
+// Do this before any provider or app can hydrate state. Nothing typed, opened,
+// uploaded, or changed in the simulator is written to durable browser storage.
+installEphemeralSession();
 import { SystemProvider, useSystem } from './system/SystemContext';
 import StatusBar from './components/StatusBar';
 import HomeScreen from './components/HomeScreen';
@@ -44,6 +49,7 @@ function PhoneShell() {
       }}
     >
       <StatusBar dark />
+      <div className="pointer-events-none absolute left-1/2 top-8 z-[60] -translate-x-1/2 rounded-full bg-black/35 px-3 py-1 text-[9px] text-white/70 backdrop-blur-sm">جلسة مؤقتة · لا يتم حفظ البيانات</div>
 
       {/* Home screen */}
       <div
