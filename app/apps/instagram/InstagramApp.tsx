@@ -7,7 +7,7 @@ import {
   Home, Search, Clapperboard, Heart, Send, MessageCircle,
   Bookmark, MoreHorizontal, Plus, X, User,
   ChevronRight, ExternalLink, Link as LinkIcon,
-  Settings, Trash2, Copy, Reply, Check, Users
+  Settings, Trash2, Copy, Reply, Check, Users, Volume2, VolumeX
 } from 'lucide-react';
 
 import { useSystem } from '../../system/SystemContext';
@@ -31,12 +31,18 @@ const INSTAGRAM_REELS = [
   {
     id: 'v1',
     video: '/instagram-reels/v1.mp4',
-    caption: 'رمضان أحلى مع نينجا 🌙💚',
+    description: 'رمضان أحلى مع نينجا 🌙💚 جهّز سفرتك واطلب كل احتياجاتك بسهولة.',
+    likes: 1280,
+    comments: 36,
+    reposts: 94,
   },
   {
     id: 'v2',
     video: '/instagram-reels/v2.mp4',
-    caption: 'طلباتك توصلك خلال دقائق 🛵',
+    description: 'طلباتك توصلك خلال دقائق 🛵 اطلب الآن وخلك جاهز لجمعة رمضان.',
+    likes: 946,
+    comments: 24,
+    reposts: 61,
   },
 ];
 
@@ -195,6 +201,19 @@ export default function InstagramApp() {
   const { activeApp, screenMode } = useOS();
 
   const [tab, setTab] = useState<Tab>('home');
+  const [reelMuted, setReelMuted] = useState(true);
+  const [likedReels, setLikedReels] = useState<Record<string, boolean>>({});
+  const [reelLikes, setReelLikes] = useState<Record<string, number>>(() =>
+    Object.fromEntries(INSTAGRAM_REELS.map((reel) => [reel.id, reel.likes]))
+  );
+  const [reelReposts, setReelReposts] = useState<Record<string, number>>(() =>
+    Object.fromEntries(INSTAGRAM_REELS.map((reel) => [reel.id, reel.reposts]))
+  );
+  const [reelCommentCounts, setReelCommentCounts] = useState<Record<string, number>>(() =>
+    Object.fromEntries(INSTAGRAM_REELS.map((reel) => [reel.id, reel.comments]))
+  );
+  const [openReelComments, setOpenReelComments] = useState<string | null>(null);
+  const [reelCommentDraft, setReelCommentDraft] = useState('');
   useEffect(() => {
     if (pendingDeepLink?.appId === 'instagram') { setModal(null); setTab('messages'); }
   }, [pendingDeepLink]);
@@ -638,27 +657,78 @@ export default function InstagramApp() {
 
   const renderReels = () => (
     <div className="min-h-0 flex-1 snap-y snap-mandatory overflow-y-auto bg-black">
-      {INSTAGRAM_REELS.map((reel) => (
-        <article
-          key={reel.id}
-          className="relative flex h-full min-h-full snap-start items-end overflow-hidden"
-        >
-          <video
-            src={reel.video}
-            className="absolute inset-0 h-full w-full object-cover"
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload="metadata"
-          />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/10" />
-          <div className="relative z-10 w-full p-5 pb-7 text-white">
-            <b className="block text-base">Ninja</b>
-            <p className="mt-2 text-sm">{reel.caption}</p>
-          </div>
-        </article>
-      ))}
+      {INSTAGRAM_REELS.map((reel) => {
+        const isLiked = Boolean(likedReels[reel.id]);
+        const isReposted = Boolean(reelReposts[reel.id] !== reel.reposts);
+        return (
+          <article
+            key={reel.id}
+            className="relative flex h-full min-h-full snap-start items-end overflow-hidden"
+          >
+            <video
+              src={reel.video}
+              className="absolute inset-0 h-full w-full object-contain bg-black"
+              autoPlay
+              muted={reelMuted}
+              loop
+              playsInline
+              controls={false}
+              preload="metadata"
+            />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/10" />
+            <button
+              type="button"
+              aria-label={reelMuted ? 'تشغيل الصوت' : 'كتم الصوت'}
+              onClick={() => setReelMuted((muted) => !muted)}
+              className="absolute left-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm"
+            >
+              {reelMuted ? <VolumeX size={19} /> : <Volume2 size={19} />}
+            </button>
+            <div className="absolute bottom-24 right-3 z-20 flex flex-col items-center gap-4 text-white">
+              <button type="button" onClick={() => {
+                setLikedReels((prev) => ({ ...prev, [reel.id]: !prev[reel.id] }));
+                setReelLikes((prev) => ({ ...prev, [reel.id]: prev[reel.id] + (isLiked ? -1 : 1) }));
+              }} className="flex flex-col items-center gap-1" aria-label="إعجاب">
+                <Heart size={29} className={isLiked ? 'fill-red-500 text-red-500' : 'text-white'} />
+                <span className="text-[11px] font-semibold">{reelLikes[reel.id].toLocaleString('ar-SA')}</span>
+              </button>
+              <button type="button" onClick={() => setOpenReelComments((open) => open === reel.id ? null : reel.id)} className="flex flex-col items-center gap-1" aria-label="التعليقات">
+                <MessageCircle size={28} />
+                <span className="text-[11px] font-semibold">{reelCommentCounts[reel.id].toLocaleString('ar-SA')}</span>
+              </button>
+              <button type="button" onClick={() => setReelReposts((prev) => ({ ...prev, [reel.id]: prev[reel.id] + (isReposted ? -1 : 1) }))} className="flex flex-col items-center gap-1" aria-label="إعادة النشر">
+                <Send size={27} className={isReposted ? 'text-green-400' : 'text-white'} />
+                <span className="text-[11px] font-semibold">{reelReposts[reel.id].toLocaleString('ar-SA')}</span>
+              </button>
+            </div>
+            <div className="relative z-10 w-full p-5 pb-7 pl-16 text-white">
+              <b className="block text-base">Ninja</b>
+              <p className="mt-2 text-sm leading-6">{reel.description}</p>
+            </div>
+            {openReelComments === reel.id && (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!reelCommentDraft.trim()) return;
+                  setReelCommentCounts((prev) => ({ ...prev, [reel.id]: prev[reel.id] + 1 }));
+                  setReelCommentDraft('');
+                  setOpenReelComments(null);
+                }}
+                className="absolute bottom-3 left-3 right-3 z-30 flex items-center gap-2 rounded-full bg-white px-3 py-2"
+              >
+                <input
+                  value={reelCommentDraft}
+                  onChange={(event) => setReelCommentDraft(event.target.value)}
+                  placeholder="اكتب تعليقك..."
+                  className="min-w-0 flex-1 bg-transparent text-sm text-black outline-none"
+                  autoFocus
+                />
+                <button type="submit" className="text-sm font-semibold text-blue-600">نشر</button>
+              </form>
+            )}
+          </article>
+        );
+      })}
     </div>
   );
 
