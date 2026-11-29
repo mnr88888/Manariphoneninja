@@ -27,6 +27,18 @@ import { usePersistentState } from '../shared/utils';
 
 const NINJA_URL = 'https://ninja.com.sa';
 const NINJA_AVATAR = '/ninja.webp';
+const INSTAGRAM_REELS = [
+  {
+    id: 'v1',
+    video: '/instagram-reels/v1.mp4',
+    caption: 'رمضان أحلى مع نينجا 🌙💚',
+  },
+  {
+    id: 'v2',
+    video: '/instagram-reels/v2.mp4',
+    caption: 'طلباتك توصلك خلال دقائق 🛵',
+  },
+];
 
 type Tab = 'home' | 'explore' | 'reels' | 'activity' | 'profile' | 'messages';
 
@@ -625,10 +637,28 @@ export default function InstagramApp() {
   };
 
   const renderReels = () => (
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3">
-      <Clapperboard size={48} className={muted} />
-      <b className={text}>ريلز</b>
-      <p className={`text-sm ${muted}`}>لا توجد مقاطع فيديو حاليًا</p>
+    <div className="min-h-0 flex-1 snap-y snap-mandatory overflow-y-auto bg-black">
+      {INSTAGRAM_REELS.map((reel) => (
+        <article
+          key={reel.id}
+          className="relative flex h-full min-h-full snap-start items-end overflow-hidden"
+        >
+          <video
+            src={reel.video}
+            className="absolute inset-0 h-full w-full object-cover"
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="metadata"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/10" />
+          <div className="relative z-10 w-full p-5 pb-7 text-white">
+            <b className="block text-base">Ninja</b>
+            <p className="mt-2 text-sm">{reel.caption}</p>
+          </div>
+        </article>
+      ))}
     </div>
   );
 
