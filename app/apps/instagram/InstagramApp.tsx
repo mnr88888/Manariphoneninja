@@ -7,7 +7,7 @@ import {
   Home, Search, Clapperboard, Heart, Send, MessageCircle,
   Bookmark, MoreHorizontal, Plus, X, User,
   ChevronRight, ExternalLink, Link as LinkIcon,
-  Settings, Trash2, Copy, Reply, Check, Users, Volume2, VolumeX
+  Settings, Trash2, Copy, Reply, Check, Users, Volume2, VolumeX, Play, Pause
 } from 'lucide-react';
 
 import { useSystem } from '../../system/SystemContext';
@@ -31,6 +31,7 @@ const INSTAGRAM_REELS = [
   {
     id: 'v1',
     video: '/instagram-reels/v1.mp4',
+    poster: '/instagram-reels/v1-poster.jpg',
     description: 'رمضان أحلى مع نينجا 🌙💚 جهّز سفرتك واطلب كل احتياجاتك بسهولة.',
     likes: 1280,
     comments: 36,
@@ -39,6 +40,7 @@ const INSTAGRAM_REELS = [
   {
     id: 'v2',
     video: '/instagram-reels/v2.mp4',
+    poster: '/instagram-reels/v2-poster.jpg',
     description: 'طلباتك توصلك خلال دقائق 🛵 اطلب الآن وخلك جاهز لجمعة رمضان.',
     likes: 946,
     comments: 24,
@@ -202,6 +204,11 @@ export default function InstagramApp() {
 
   const [tab, setTab] = useState<Tab>('home');
   const [reelMuted, setReelMuted] = useState(true);
+  const [activeReelId, setActiveReelId] = useState('v1');
+  const [pausedReels, setPausedReels] = useState<Record<string, boolean>>({});
+  const reelsContainerRef = useRef<HTMLDivElement>(null);
+  const reelItemRefs = useRef<Record<string, HTMLElement | null>>({});
+  const reelVideoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
   const [likedReels, setLikedReels] = useState<Record<string, boolean>>({});
   const [reelLikes, setReelLikes] = useState<Record<string, number>>(() =>
     Object.fromEntries(INSTAGRAM_REELS.map((reel) => [reel.id, reel.likes]))
@@ -655,27 +662,70 @@ export default function InstagramApp() {
     );
   };
 
+  useEffect(() => {
+    if (tab !== 'reels' || !reelsContainerRef.current) return;
+    const root = reelsContainerRef.current;
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries
+        .filter((entry) => entry.isIntersecting && entry.intersectionRatio >= 0.6)
+        .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+      const id = visible?.target.getAttribute('data-reel-id');
+      if (id) setActiveReelId(id);
+    }, { root, threshold: [0.6, 0.8, 1] });
+    Object.values(reelItemRefs.current).forEach((item) => {
+      if (item) observer.observe(item);
+    });
+    return () => observer.disconnect();
+  }, [tab]);
+  useEffect(() => {
+    Object.entries(reelVideoRefs.current).forEach(([id, video]) => {
+      if (!video) return;
+      video.muted = reelMuted;
+      const shouldPlay = tab === 'reels' && id === activeReelId && !pausedReels[id];
+      if (shouldPlay) {
+        void video.play().catch(() => undefined);
+      } else {
+        video.pause();
+      }
+    });
+  }, [activeReelId, pausedReels, reelMuted, tab]);
+  const toggleReelPlayback = (reelId: string) => {
+    setPausedReels((prev) => ({ ...prev, [reelId]: !(prev[reelId] ?? false) }));
+  };
   const renderReels = () => (
-    <div className="min-h-0 flex-1 snap-y snap-mandatory overflow-y-auto bg-black">
+    <div ref={reelsContainerRef} className="min-h-0 flex-1 snap-y snap-mandatory overflow-y-auto bg-black">
       {INSTAGRAM_REELS.map((reel) => {
         const isLiked = Boolean(likedReels[reel.id]);
         const isReposted = Boolean(reelReposts[reel.id] !== reel.reposts);
+        const isPlaying = activeReelId === reel.id && !pausedReels[reel.id];
         return (
           <article
             key={reel.id}
+            ref={(item) => { reelItemRefs.current[reel.id] = item; }}
+            data-reel-id={reel.id}
             className="relative flex h-full min-h-full snap-start items-end overflow-hidden"
           >
             <video
+              ref={(video) => { reelVideoRefs.current[reel.id] = video; }}
               src={reel.video}
+              poster={reel.poster}
               className="absolute inset-0 h-full w-full object-contain bg-black"
-              autoPlay
+              autoPlay={isPlaying}
               muted={reelMuted}
               loop
               playsInline
               controls={false}
-              preload="metadata"
+              preload={activeReelId === reel.id ? 'auto' : 'metadata'}
             />
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/10" />
+            <button
+              type="button"
+              aria-label={isPlaying ? 'إيقاف الفيديو' : 'تشغيل الفيديو'}
+              onClick={() => toggleReelPlayback(reel.id)}
+              className="absolute left-1/2 top-1/2 z-20 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm"
+            >
+              {isPlaying ? <Pause size={28} fill="currentColor" /> : <Play size={28} fill="currentColor" />}
+            </button>
             <button
               type="button"
               aria-label={reelMuted ? 'تشغيل الصوت' : 'كتم الصوت'}
